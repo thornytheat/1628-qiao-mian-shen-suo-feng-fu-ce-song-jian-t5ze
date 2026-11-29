@@ -14,6 +14,7 @@
 | M6 | lane_booking | 业务锁与资源分派 | `src/jointfolio/lane_booking/service.py` | `tests/test_lane_booking.py` |
 | M7 | inspector_sheet | 逐单证据与资源守恒 | `src/jointfolio/inspector_sheet/service.py` | `tests/test_inspector_sheet.py` |
 | M8 | measurement_register | 版本登记与追溯 | `src/jointfolio/measurement_register/service.py` | `tests/test_measurement_register.py` |
+| M9 | replay_audit | 新旧估法同车时回放与交班收益 | `src/jointfolio/replay_audit/service.py` | `tests/test_replay_audit.py` |
 
 ## 易错边界
 
@@ -28,3 +29,7 @@
 | TRAP-44 | 稀疏或常量参考出现越界值时拦住自动分派 | `src/jointfolio/surface_regimes/service.py` | `tests/test_surface_regimes.py::test_constant_distribution_detects_outside` |
 | TRAP-53 | 同批重排仍得到相同证据和决策 | `src/jointfolio/inspector_sheet/service.py` | `tests/test_inspector_sheet.py::test_report_is_permutation_invariant` |
 | TRAP-54 | 单笔推理与合并调用的结果一致 | `src/jointfolio/joint_sen_fit/service.py` | `tests/test_joint_sen_fit.py::test_score_is_batch_invariant` |
+| TRAP-61 | 车道已占用的单据即使分最高也不进任一名单 | `src/jointfolio/replay_audit/service.py` | `tests/test_replay_audit.py::test_occupied_case_is_never_rostered_even_when_it_would_rank_first` |
+| TRAP-62 | 当班后到达的修订不能改变当班回放名单（未来信息泄漏） | `src/jointfolio/replay_audit/service.py` | `tests/test_replay_audit.py::test_point_in_time_revision_does_not_leak_into_replay` |
+| TRAP-63 | 两边都排上的单据缺回执不改变差额 | `src/jointfolio/replay_audit/service.py` | `tests/test_replay_audit.py::test_shared_roster_missing_receipt_keeps_difference` |
+| TRAP-64 | 只算已结案会截断收益方向，待回执单列，补回执后按冻结名单重算 | `src/jointfolio/replay_audit/service.py` | `tests/test_replay_audit.py::test_handover_benefit_splits_closed_and_pending` |

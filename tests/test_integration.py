@@ -70,6 +70,41 @@ def test_invalid_quota_and_unknown_schema_return_422(handler):
     assert over.status_code == 413
 
 
+def test_replay_audit_endpoints_compare_both_estimators(handler):
+    audit = handler.get("/api/replay-audit").json()
+    assert audit["as_of"] == DEFAULT_DAY
+    assert audit["capacity"] == DEFAULT_BUDGET
+    diff = audit["difference"]
+    assert (
+        diff["net_extra_action_cases"]
+        == len(diff["new_only_above_line"]) - len(diff["old_only_above_line"])
+    )
+    assert set(audit["estimators"]) == {"trained", "incumbent"}
+    for arm in audit["estimators"].values():
+        assert arm["used"] <= DEFAULT_BUDGET
+    # 业务锁单据在两边都不排车。
+    for row in audit["comparisons"]:
+        if row["locked"]:
+            assert not row["new_scheduled"] and not row["old_scheduled"]
+    # 交班收益把已结案与待回执分开，不能只报已结案导致方向被截断。
+    for benefit in audit["benefits"]:
+        assert benefit["closed"] + benefit["pending_receipt"] == benefit["scheduled"]
+    # 自定义批次走 POST，回执核对日早于快照日时被拒。
+    bad = handler.post(
+        "/api/replay-audit/benefits",
+        json={"reference_day": DEFAULT_DAY - 1},
+    )
+    assert bad.status_code == 422
+    later = handler.post(
+        "/api/replay-audit/benefits",
+        json={"reference_day": DEFAULT_DAY + 30},
+    ).json()
+    assert later["rosters_frozen"]["trained"] == audit["estimators"]["trained"][
+        "roster"
+    ]
+    assert later["audit_id"] == audit["audit_id"]
+
+
 def test_explicit_plan_and_generation_guard_round_trip(handler, original):
     original_digest = handler.get("/api/plan").json()["run_id"]
     command = {"packet": original, "capacity": DEFAULT_BUDGET, "as_of": DEFAULT_DAY}

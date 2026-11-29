@@ -12,8 +12,12 @@ curl -s http://127.0.0.1:18828/healthz
 curl -s http://127.0.0.1:18828/api/summary
 docker compose exec -T app python -m jointfolio.cli plan --summary
 docker compose exec -T app python -m jointfolio.cli inspect replay
+docker compose exec -T app python -m jointfolio.cli replay
+docker compose exec -T app python -m jointfolio.cli replay --reference-day 160
 docker compose exec -T app pytest -q
 ```
+
+`/api/replay-audit` 在同样车时下分别用新旧估法试排，给出超出处置线的名单差额；交班收益把已结案与待回执分列。回执补齐后用 `/api/replay-audit/benefits`（或 CLI 的 `--reference-day`）按冻结名单重算，原排车名单不变。
 
 从 `/api/plan` 读取逐单方案及 `run_id`。试算适用于替换数据或调整资源额度。
 用 `POST /api/releases` 登记时一并传当次 `run_id`、快照日、额度和当前登记版本，首次填 `expected_generation=0`。

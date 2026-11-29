@@ -6,6 +6,11 @@ import sys
 
 from .inspector_sheet.service import evidence, export_table
 from .measurement_register.service import list_releases, register
+from .replay_audit.service import (
+    audit_payload,
+    realized_benefit,
+    replay_audit,
+)
 from .engine import ROOT, plan
 from .settings import DEFAULT_BUDGET, DEFAULT_DAY, PROJECT_NAME
 
@@ -13,7 +18,7 @@ from .settings import DEFAULT_BUDGET, DEFAULT_DAY, PROJECT_NAME
 def _arguments():
     parser = argparse.ArgumentParser(description=PROJECT_NAME)
     commands = parser.add_subparsers(dest="command", required=True)
-    for verb in ("plan", "inspect", "export", "register"):
+    for verb in ("plan", "inspect", "export", "register", "replay"):
         command = commands.add_parser(verb)
         command.add_argument("--snapshot", type=int, default=DEFAULT_DAY)
         command.add_argument("--capacity", type=int, default=DEFAULT_BUDGET)
@@ -36,6 +41,12 @@ def _arguments():
             command.add_argument("--expected", type=int, required=True)
             command.add_argument(
                 "--run-id", required=True, help="待登记方案返回的完整运行标识"
+            )
+        elif verb == "replay":
+            command.add_argument(
+                "--reference-day",
+                type=int,
+                help="回执核对日；提供后按冻结名单重算交班收益",
             )
         else:
             command.add_argument("--summary", action="store_true")
@@ -68,6 +79,41 @@ def main():
                     ]
                 )
             )
+            return 0
+        if options.command == "replay":
+            from .joint_register.service import sample
+
+            packet = _payload(options.packet)
+            audit = replay_audit(
+                packet, as_of=options.snapshot, capacity=options.capacity
+            )
+            if options.reference_day is None:
+                print(_json(audit_payload(audit)))
+            else:
+                ledger = sample(ROOT) if packet is None else packet
+                benefits = realized_benefit(
+                    audit, ledger, reference_day=options.reference_day
+                )
+                print(
+                    _json(
+                        {
+                            "audit_id": audit.digest,
+                            "as_of": options.snapshot,
+                            "reference_day": options.reference_day,
+                            "rosters_frozen": {
+                                arm: list(item.roster)
+                                for arm, item in audit.arms.items()
+                            },
+                            "benefits": [
+                                {
+                                    **item.__dict__,
+                                    "pending_case_ids": list(item.pending_case_ids),
+                                }
+                                for item in benefits.values()
+                            ],
+                        }
+                    )
+                )
             return 0
         result = plan(
             _payload(options.packet), as_of=options.snapshot, capacity=options.capacity

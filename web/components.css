@@ -58,6 +58,15 @@ tr[data-selected="true"] {background:var(--accent-soft)}
 #regimes {list-style:none; margin:0;padding:0}
 #regimes li {padding:4px 0;border-top:1px solid var(--line)}
 #regimes li[data-status="REGIME_CHANGED"] {color:var(--warning)}
+.replay-audit {border-top:1px solid var(--line); padding-top:11px; display:flex; flex-direction:column; gap:8px}
+.replay-audit h3 {font-size:15px}
+.audit-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px}
+.audit-arm {border:1px solid var(--line); border-radius:var(--radius); padding:10px; background:var(--bg); display:flex; flex-direction:column; gap:5px; min-width:0}
+.audit-arm dt {font-weight:750; color:var(--ink)}
+.audit-arm dd {margin:0; font-family:var(--font-num); font-variant-numeric:tabular-nums}
+.audit-arm p {margin:0; color:var(--muted); font-size:12px; overflow-wrap:anywhere}
+#audit_diff {list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px}
+#audit_diff li {font-size:12px; color:var(--muted); border-top:1px solid var(--line); padding-top:5px}
 @media (max-width:720px) {
   .frame {display:block}
   .sheet {display:flex; flex-direction:column; align-items:stretch}

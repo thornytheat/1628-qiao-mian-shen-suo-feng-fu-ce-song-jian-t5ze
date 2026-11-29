@@ -128,6 +128,45 @@ function replayEvidence() {
   }
 }
 
+const armNames = { trained: '新估法', incumbent: '旧估法' };
+
+async function replayAuditEvidence(capacity) {
+  if (!ui.audit_grid) return;
+  try {
+    const audit = await jsonRequest(`/api/replay-audit?capacity=${capacity}`);
+    const cards = Object.entries(audit.estimators).map(([arm, meta]) => {
+      const box = document.createElement('div');
+      box.className = 'audit-arm';
+      box.append(
+        node('dt', armNames[arm] || arm),
+        node('dd', `${meta.above_line_roster.length} 件超处置线 · ${meta.used} 车时`),
+        node('p', meta.roster.length ? meta.roster.join('、') : '无排入单据'),
+      );
+      return box;
+    });
+    ui.audit_grid.replaceChildren(...cards);
+    const diff = audit.difference;
+    ui.audit_line.textContent = `处置线 ${number(audit.action_score_line_mm)} mm · 同样车时 ${audit.capacity} 格 · 新估法净多查出 ${diff.net_extra_action_cases} 件`;
+    ui.audit_diff.replaceChildren();
+    const notes = [
+      ['新估法独有', diff.new_only_above_line],
+      ['旧估法独有', diff.old_only_above_line],
+      ['两边都排上', diff.shared_above_line],
+    ];
+    for (const [label, ids] of notes) {
+      ui.audit_diff.append(node('li', `${label}：${ids.length ? ids.join('、') : '无'}`));
+    }
+    const benefit = audit.benefits.map(item => {
+      const name = armNames[item.arm] || item.arm;
+      return `${name} 已结案 ${item.closed}/${item.scheduled}，待回执 ${item.pending_receipt}，已实现收益 ${number(item.realized)} mm`;
+    });
+    benefit.push(`仅一边排上且未结案 ${audit.pending_difference_case_ids.length} 件，回执补齐前不并入已结案，避免收益方向被截断。`);
+    ui.audit_benefit.textContent = benefit.join('；');
+  } catch (error) {
+    ui.audit_line.textContent = `回放核验载入失败：${error.message}`;
+  }
+}
+
 function sceneEvidence() {
   const snapshot = state.data;
   const good = snapshot.decisions.filter(row => row.status === 'allocated');
@@ -178,6 +217,7 @@ function renderRun() {
   if (Array.from(ui.cohort.options).some(option => option.value === former)) ui.cohort.value = former;
   renderQueue();
   replayEvidence();
+  replayAuditEvidence(snapshot.summary.capacity);
   sceneEvidence();
   draw();
 }

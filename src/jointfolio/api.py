@@ -15,7 +15,13 @@ from .inspector_sheet.service import compare_records, evidence, export_table
 from .measurement_register.contracts import RevisionConflict, UnknownRelease
 from .measurement_register.history import release_changes
 from .measurement_register.service import list_releases, read_release, register
+from .replay_audit.service import (
+    audit_payload,
+    realized_benefit,
+    replay_audit,
+)
 from .engine import ROOT, plan
+from .joint_register.service import sample
 from .settings import DEFAULT_BUDGET, DEFAULT_DAY, MODEL_LABEL, PROJECT_NAME
 
 app = FastAPI(title=PROJECT_NAME, version="1.0.0")
@@ -164,6 +170,69 @@ def compare(capacity: Capacity = DEFAULT_BUDGET, against: Capacity = 0):
         "reference": reference["summary"],
         "changes": compare_records(result, reference),
     }
+
+
+@lru_cache(maxsize=24)
+def sample_audit(capacity, as_of):
+    return replay_audit(as_of=as_of, capacity=capacity)
+
+
+@app.get("/api/replay-audit")
+def replay_audit_summary(
+    capacity: Capacity = DEFAULT_BUDGET, as_of: Snapshot = DEFAULT_DAY
+):
+    return audit_payload(sample_audit(capacity, as_of))
+
+
+class ReplayAuditInput(PlanInput):
+    pass
+
+
+@app.post("/api/replay-audit")
+def replay_audit_trial(command: ReplayAuditInput):
+    try:
+        audit = replay_audit(
+            None if command.packet is None else command.packet.model_dump(),
+            as_of=command.as_of,
+            capacity=command.capacity,
+        )
+        return audit_payload(audit)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+class BenefitInput(ReplayAuditInput):
+    reference_day: StrictInt = Field(ge=70, le=36_500)
+
+
+@app.post("/api/replay-audit/benefits")
+def replay_benefits(command: BenefitInput):
+    """回执补齐后按冻结名单重算交班收益，不重新排车。"""
+    try:
+        audit = replay_audit(
+            None if command.packet is None else command.packet.model_dump(),
+            as_of=command.as_of,
+            capacity=command.capacity,
+        )
+        benefits = realized_benefit(
+            audit,
+            sample(ROOT) if command.packet is None else command.packet.model_dump(),
+            reference_day=command.reference_day,
+        )
+        return {
+            "audit_id": audit.digest,
+            "as_of": command.as_of,
+            "reference_day": command.reference_day,
+            "rosters_frozen": {
+                arm: list(result.roster) for arm, result in audit.arms.items()
+            },
+            "benefits": [
+                {**item.__dict__, "pending_case_ids": list(item.pending_case_ids)}
+                for item in benefits.values()
+            ],
+        }
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.get("/api/decisions.csv")
